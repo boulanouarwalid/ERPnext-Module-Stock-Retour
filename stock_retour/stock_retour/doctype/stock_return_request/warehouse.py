@@ -3,7 +3,7 @@ from frappe import _
 from frappe.utils import cint, flt, nowdate, nowtime
 from erpnext.stock.doctype.delivery_note.delivery_note import make_sales_return
 
-from .customer_service import AUTHORIZED, get_locked_request
+from .customer_service import AUTHORIZED, get_locked_request, uses_stock_uom
 
 
 WAREHOUSE_ROLE = "Stock Retour Magasin"
@@ -85,7 +85,7 @@ def make_quarantine_return(delivery, request, quantities, warehouse):
         if not source:
             frappe.throw(_("Une ligne du dossier ne correspond plus à la livraison."))
 
-        if source.uom != source.stock_uom or flt(source.conversion_factor) != 1:
+        if not uses_stock_uom(source):
             frappe.throw(
                 _("L’article {0} doit avoir été livré dans son unité de stock.")
                 .format(source.item_code)

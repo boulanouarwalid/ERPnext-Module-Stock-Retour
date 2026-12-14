@@ -36,6 +36,10 @@ def get_delivery(name, *, for_update=False):
     return delivery
 
 
+def uses_stock_uom(row):
+    return bool(row.stock_uom and row.uom == row.stock_uom and flt(row.conversion_factor) == 1)
+
+
 def supported_lines(delivery):
     lines = {}
 
@@ -47,6 +51,7 @@ def supported_lines(delivery):
             not item.is_stock_item
             or item.has_serial_no
             or item.has_batch_no
+            or not uses_stock_uom(row)
             or quantity <= 0
             or not quantity.is_integer()
         ):
@@ -65,7 +70,7 @@ def load_delivery(delivery_note):
 
     if not lines:
         frappe.throw(
-            _("Cette livraison ne contient aucune ligne compatible avec StockRetour.")
+            _("Aucune ligne compatible : utilise un article stocké, non suivi par lot ou série, livré en quantité entière dans son unité de stock.")
         )
 
     return {
