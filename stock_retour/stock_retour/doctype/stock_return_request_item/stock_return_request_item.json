@@ -1,0 +1,96 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2026-12-13 18:12:40.677244",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "delivery_note_item",
+  "item_code",
+  "uom",
+  "delivered_qty",
+  "requested_qty",
+  "approved_qty",
+  "received_qty",
+  "resellable_qty",
+  "quarantine_qty"
+ ],
+ "fields": [
+  {
+   "fieldname": "delivery_note_item",
+   "fieldtype": "Data",
+   "label": "Ligne de livraison d\u2019origine",
+   "read_only": 1
+  },
+  {
+   "fieldname": "item_code",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Article",
+   "options": "Item",
+   "read_only": 1
+  },
+  {
+   "fieldname": "uom",
+   "fieldtype": "Link",
+   "label": "Unit\u00e9",
+   "options": "UOM",
+   "read_only": 1
+  },
+  {
+   "fieldname": "delivered_qty",
+   "fieldtype": "Int",
+   "label": "Quantit\u00e9 livr\u00e9e",
+   "read_only": 1
+  },
+  {
+   "fieldname": "requested_qty",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Quantit\u00e9 demand\u00e9e",
+   "reqd": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "approved_qty",
+   "fieldtype": "Int",
+   "label": "Quantit\u00e9 autoris\u00e9e"
+  },
+  {
+   "default": "0",
+   "fieldname": "received_qty",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Quantit\u00e9 re\u00e7ue"
+  },
+  {
+   "default": "0",
+   "fieldname": "resellable_qty",
+   "fieldtype": "Int",
+   "in_list_view": 1,
+   "label": "Quantit\u00e9 revendable"
+  },
+  {
+   "default": "0",
+   "fieldname": "quarantine_qty",
+   "fieldtype": "Int",
+   "label": "Quantit\u00e9 \u00e0 isoler"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-13 18:19:55.894022",
+ "modified_by": "Administrator",
+ "module": "Stock Retour",
+ "name": "Stock Return Request Item",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "modified",
+ "sort_order": "DESC",
+ "states": []
+}
