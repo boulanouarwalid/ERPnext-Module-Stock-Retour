@@ -91,7 +91,7 @@ frappe.ui.form.on("Stock Return Request", {
 });
 
 
-//  lebhir tache 
+//  lebhir tache
 
 const stockRetourWarehouse =
     "stock_retour.stock_retour.doctype.stock_return_request.warehouse";
