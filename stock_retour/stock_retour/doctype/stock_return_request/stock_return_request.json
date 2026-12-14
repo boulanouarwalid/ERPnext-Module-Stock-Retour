@@ -118,6 +118,23 @@
    "role": "System Manager",
    "share": 1,
    "write": 1
+  },
+  {
+   "create": 1,
+   "read": 1,
+   "write": 1,
+   "role": "Stock Retour Service Client"
+  },
+  {
+   "read": 1,
+   "write": 1,
+   "role": "Stock Retour Magasin"
+  },
+  {
+   "read": 1,
+   "write": 1,
+   "report": 1,
+   "role": "Stock Retour Comptabilit\u00e9"
   }
  ],
  "row_format": "Dynamic",

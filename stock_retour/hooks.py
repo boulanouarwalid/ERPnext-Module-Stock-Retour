@@ -8,7 +8,16 @@ app_license = "mit"
 # Apps
 # ------------------
 
-# required_apps = []
+required_apps = ["frappe/erpnext"]
+
+before_install = "stock_retour.setup.ensure_roles"
+after_migrate = "stock_retour.setup.ensure_roles"
+before_tests = "erpnext.setup.utils.before_tests"
+
+doc_events = {
+    doctype: {"before_cancel": "stock_retour.integrity.prevent_linked_cancellation"}
+    for doctype in ("Delivery Note", "Stock Entry", "Sales Invoice")
+}
 
 # Each item in the list will be shown as an app in the apps page
 # add_to_apps_screen = [

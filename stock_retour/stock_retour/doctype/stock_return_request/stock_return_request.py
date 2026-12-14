@@ -6,6 +6,10 @@ from .customer_service import DRAFT, get_delivery, validate_draft
 
 
 class StockReturnRequest(Document):
+    def on_trash(self):
+        if self.status != DRAFT:
+            frappe.throw(_("Seul un brouillon StockRetour peut être supprimé."))
+
     def validate(self):
         if self.flags.stock_return_workflow:
             return
