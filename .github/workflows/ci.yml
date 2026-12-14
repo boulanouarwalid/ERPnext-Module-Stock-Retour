@@ -101,6 +101,7 @@ jobs:
         working-directory: /home/runner/frappe-bench
         run: |
           bench --site test_site set-config allow_tests true
-          bench --site test_site run-tests --app stock_retour
+          bench --site test_site run-tests --app stock_retour 2>&1 | tee /tmp/stockretour-tests.log
+          grep -Eq '^OK( |$)' /tmp/stockretour-tests.log
         env:
           TYPE: server
