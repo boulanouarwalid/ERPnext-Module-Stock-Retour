@@ -91,4 +91,88 @@ frappe.ui.form.on("Stock Return Request", {
 });
 
 
-//  lebhir tache
+//  lebhir tache 
+
+const stockRetourWarehouse =
+    "stock_retour.stock_retour.doctype.stock_return_request.warehouse";
+
+function openStockRetourQuantityDialog(frm, mode) {
+    const isReceipt = mode === "receive";
+    const rows = frm.doc.items || [];
+
+    const fields = rows.map((row, index) => {
+        const limit = isReceipt ? row.approved_qty : row.received_qty;
+        return {
+            label: __("{0} — {1} (maximum : {2})", [row.idx, row.item_code, limit]),
+            fieldname: `qty_${index}`,
+            fieldtype: "Int",
+            default: isReceipt ? limit : 0,
+        };
+    });
+
+    const dialog = new frappe.ui.Dialog({
+        title: isReceipt
+            ? __("Réceptionner en quarantaine")
+            : __("Saisir les quantités revendables"),
+        fields,
+        primary_action_label: isReceipt ? __("Réceptionner") : __("Valider le contrôle"),
+
+        async primary_action(values) {
+            const quantities = Object.fromEntries(
+                rows.map((row, index) => [row.name, values[`qty_${index}`] ?? 0])
+            );
+
+            const method = isReceipt ? "receive_in_quarantine" : "validate_inspection";
+            const button = dialog.get_primary_btn();
+            button.prop("disabled", true);
+
+            try {
+                const { message } = await frappe.call({
+                    method: `${stockRetourWarehouse}.${method}`,
+                    args: { name: frm.doc.name, quantities },
+                    freeze: true,
+                });
+
+                dialog.hide();
+                await frm.reload_doc();
+
+                const reference = isReceipt
+                    ? message.return_delivery_note
+                    : message.stock_transfer;
+
+                frappe.show_alert({
+                    message: reference
+                        ? __("Document validé : {0}", [reference])
+                        : __("Contrôle validé. Tous les articles restent en quarantaine."),
+                    indicator: "green",
+                });
+            } finally {
+                button.prop("disabled", false);
+            }
+        },
+    });
+
+    dialog.show();
+}
+
+frappe.ui.form.on("Stock Return Request", {
+    refresh(frm) {
+        const canUseWarehouse =
+            frappe.session.user === "Administrator" ||
+            frappe.user_roles.includes("Stock Retour Magasin");
+
+        if (!canUseWarehouse || frm.is_new() || frm.is_dirty()) return;
+
+        if (frm.doc.status === "Autorisé" && !frm.doc.return_delivery_note) {
+            frm.add_custom_button(__("Réceptionner en quarantaine"), () => {
+                openStockRetourQuantityDialog(frm, "receive");
+            });
+        }
+
+        if (frm.doc.status === "Réceptionné" && frm.doc.return_delivery_note) {
+            frm.add_custom_button(__("Valider le contrôle"), () => {
+                openStockRetourQuantityDialog(frm, "inspect");
+            });
+        }
+    },
+});
