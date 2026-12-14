@@ -176,3 +176,94 @@ frappe.ui.form.on("Stock Return Request", {
         }
     },
 });
+
+
+
+const stockRetourAccounting =
+    "stock_retour.stock_retour.doctype.stock_return_request.accounting";
+
+frappe.ui.form.on("Stock Return Request", {
+    refresh(frm) {
+        const canUseAccounting =
+            frappe.session.user === "Administrator" ||
+            frappe.user_roles.includes("Stock Retour Comptabilité");
+
+        if (
+            !canUseAccounting ||
+            frm.is_new() ||
+            frm.is_dirty() ||
+            frm.doc.status !== "En attente d’avoir"
+        ) {
+            return;
+        }
+
+        if (!frm.doc.credit_note) {
+            frm.add_custom_button(__("Rattacher l’avoir"), () => {
+                const dialog = new frappe.ui.Dialog({
+                    title: __("Rattacher un avoir ERPNext"),
+                    fields: [{
+                        label: __("Avoir validé"),
+                        fieldname: "credit_note",
+                        fieldtype: "Link",
+                        options: "Sales Invoice",
+                        reqd: 1,
+                        get_query: () => ({
+                            filters: {
+                                docstatus: 1,
+                                is_return: 1,
+                                update_stock: 0,
+                                return_against: frm.doc.original_sales_invoice,
+                            },
+                        }),
+                    }],
+                    primary_action_label: __("Rattacher"),
+
+                    async primary_action(values) {
+                        const button = dialog.get_primary_btn();
+                        button.prop("disabled", true);
+
+                        try {
+                            await frappe.call({
+                                method: `${stockRetourAccounting}.attach_credit_note`,
+                                args: {
+                                    name: frm.doc.name,
+                                    credit_note: values.credit_note,
+                                },
+                                freeze: true,
+                            });
+
+                            dialog.hide();
+                            await frm.reload_doc();
+                            frappe.show_alert({
+                                message: __("Avoir rattaché"),
+                                indicator: "green",
+                            });
+                        } finally {
+                            button.prop("disabled", false);
+                        }
+                    },
+                });
+
+                dialog.show();
+            });
+
+            return;
+        }
+
+        frm.add_custom_button(__("Clôturer le retour"), () => {
+            frappe.confirm(__("Clôturer définitivement ce dossier ?"), async () => {
+                await frappe.call({
+                    method: `${stockRetourAccounting}.close_return`,
+                    args: { name: frm.doc.name },
+                    freeze: true,
+                });
+
+                await frm.reload_doc();
+                frappe.show_alert({
+                    message: __("Retour clôturé"),
+                    indicator: "green",
+                });
+            });
+        });
+    },
+});
