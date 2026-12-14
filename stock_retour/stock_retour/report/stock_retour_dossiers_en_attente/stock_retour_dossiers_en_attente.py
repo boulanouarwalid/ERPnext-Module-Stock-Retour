@@ -62,6 +62,12 @@ def execute(filters=None):
             "width": 170,
         },
         {
+            "label": _("En attente depuis"),
+            "fieldname": "awaiting_credit_since",
+            "fieldtype": "Datetime",
+            "width": 175,
+        },
+        {
             "label": _("Action attendue"),
             "fieldname": "next_action",
             "fieldtype": "Data",
@@ -72,11 +78,12 @@ def execute(filters=None):
     data = frappe.get_list(
         "Stock Return Request",
         filters=criteria,
-        fields=["name", "customer", "company", "original_sales_invoice", "credit_note"],
+        fields=["name", "customer", "company", "original_sales_invoice", "credit_note", "awaiting_credit_since"],
         order_by="creation asc, name asc",
         limit_page_length=0,
     )
 
+    data.sort(key=lambda row: (row.awaiting_credit_since is None, row.awaiting_credit_since or row.name))
     for row in data:
         row["next_action"] = (
             _("Clôturer le dossier") if row.credit_note else _("Rattacher l’avoir")
