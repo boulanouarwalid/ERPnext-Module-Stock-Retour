@@ -14,7 +14,8 @@ bench --site stockretour.localhost migrate
 
 Remplacez `stockretour.localhost` par le nom de votre site. Dans **Stock Return Settings**, renseignez la société et deux entrepôts distincts, l’un pour la quarantaine et l’autre pour le stock vendable.
 
-Configurez les rôles **Stock Retour Service Client**, **Stock Retour Magasin** et **Stock Retour Comptabilité** dans **Role** et **Role Permission Manager**. Donnez au service client les droits de lecture, création et modification sur **Stock Return Request**, au magasin et à la comptabilité les droits de lecture et modification, et à la comptabilité le droit **Report**. Attribuez aussi les droits ERPNext nécessaires à la lecture des documents liés et à la validation des opérations de stock ou des avoirs.
+L’application livre les trois rôles StockRetour et leurs permissions sur ses DocTypes.
+Attribuez **Stock Retour Service Client**, **Stock Retour Magasin** ou **Stock Retour Comptabilité** aux utilisateurs. Attribuez aussi les droits ERPNext de lecture des documents liés et de validation des opérations de stock ou des avoirs selon leur fonction. Les permissions personnalisées d’un site existant restent prioritaires.
 
 Ouvrez le Workspace **StockRetour** dans la barre latérale.
 
@@ -29,6 +30,17 @@ Créez un article stocké sans lot ni numéro de série et livrez 10 unités dan
 | Contrôle | Saisissez 2 unités revendables. | Deux unités sont transférées vers le stock vendable. Une reste en quarantaine. |
 | Comptabilité | Créez un avoir de 3 unités depuis la facture, sans mise à jour du stock. Rattachez-le et clôturez le dossier. | Le dossier devient Clôturé et disparaît du rapport des dossiers en attente. |
 
+## Test automatisé
+
+Sur un site de test dédié, avec Frappe et ERPNext v15 :
+
+```bash
+bench --site stockretour-audit.localhost set-config allow_tests true
+bench --site stockretour-audit.localhost run-tests --app stock_retour --module stock_retour.stock_retour.doctype.stock_return_request.test_stock_return_request
+```
+
+Le test crée ses propres documents et vérifie le retour complet, les quantités en stock, l’absence de deuxième mouvement lors de l’avoir, le refus de 8 unités avec un solde de 7 et la protection des justificatifs liés. La préparation standard des tests ERPNext modifie les données de test du site. Utilisez un site dédié.
+
 ## Cas d’erreur
 
 | Cas | Résultat attendu |
@@ -40,3 +52,5 @@ Créez un article stocké sans lot ni numéro de série et livrez 10 unités dan
 | Contrôle de 4 unités revendables pour 3 reçues | Aucun transfert n’est créé. |
 | Avoir portant sur 2 unités pour 3 reçues | Le rattachement est refusé. |
 | Clôture sans avoir ou demandée par le magasinier | La clôture est refusée. |
+| Livraison en carton alors que l’unité de stock est la pièce | La ligne est exclue dès le chargement. |
+| Annulation d’un justificatif lié à un retour actif ou clôturé | ERPNext bloque l’action pour préserver la cohérence du dossier. |
