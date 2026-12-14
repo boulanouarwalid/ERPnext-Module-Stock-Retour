@@ -5,7 +5,7 @@ from frappe import _
 from frappe.utils import cint, flt
 
 from .customer_service import REQUEST_DOCTYPE, get_locked_request
-from .warehouse import AWAITING_CREDIT, save_stage
+from .warehouse import AWAITING_CREDIT, get_receipts, save_stage
 
 
 ACCOUNTING_ROLE = "Stock Retour Comptabilité"
@@ -26,18 +26,7 @@ def get_pending_request(name):
     if request.status != AWAITING_CREDIT:
         frappe.throw(_("Le dossier doit être en attente d’avoir."))
 
-    if not request.return_delivery_note:
-        frappe.throw(_("Le dossier ne possède pas de bon de retour."))
-
-    receipt = frappe.get_doc("Delivery Note", request.return_delivery_note)
-    receipt.check_permission("read")
-    if (
-        receipt.docstatus != 1
-        or not cint(receipt.is_return)
-        or receipt.return_against != request.delivery_note
-    ):
-        frappe.throw(_("Le bon de retour lié doit être validé."))
-
+    get_receipts(request)
     return request
 
 
@@ -125,6 +114,24 @@ def attach_credit_note(name, credit_note):
     save_stage(request, AWAITING_CREDIT)
 
     return {"credit_note": credit.name}
+
+
+@frappe.whitelist(methods=["POST"])
+def detach_credit_note(name, reason):
+    request = get_pending_request(name)
+    reason = reason.strip() if isinstance(reason, str) else ""
+    if not reason:
+        frappe.throw(_("Saisis le motif du détachement."))
+    if not request.credit_note:
+        frappe.throw(_("Aucun avoir n’est rattaché à ce dossier."))
+
+    credit = frappe.get_doc("Sales Invoice", request.credit_note, for_update=True)
+    credit.check_permission("read")
+    request.credit_note = None
+    save_stage(request, AWAITING_CREDIT)
+    request.add_comment("Comment", _("Avoir {0} détaché. Motif : {1}").format(
+        frappe.utils.escape_html(credit.name), frappe.utils.escape_html(reason)
+    ))
 
 
 @frappe.whitelist(methods=["POST"])

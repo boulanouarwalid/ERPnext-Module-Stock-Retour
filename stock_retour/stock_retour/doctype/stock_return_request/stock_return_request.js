@@ -98,10 +98,13 @@ const stockRetourWarehouse =
 
 function openStockRetourQuantityDialog(frm, mode) {
     const isReceipt = mode === "receive";
+    const operationId = isReceipt
+        ? Array.from(crypto.getRandomValues(new Uint32Array(4)), (value) => value.toString(16).padStart(8, "0")).join("")
+        : null;
     const rows = frm.doc.items || [];
 
     const fields = rows.map((row, index) => {
-        const limit = isReceipt ? row.approved_qty : row.received_qty;
+        const limit = isReceipt ? row.approved_qty - row.received_qty : row.received_qty;
         return {
             label: __("{0} — {1} (maximum : {2})", [row.idx, row.item_code, limit]),
             fieldname: `qty_${index}`,
@@ -129,7 +132,7 @@ function openStockRetourQuantityDialog(frm, mode) {
             try {
                 const { message } = await frappe.call({
                     method: `${stockRetourWarehouse}.${method}`,
-                    args: { name: frm.doc.name, quantities },
+                    args: { name: frm.doc.name, quantities, ...(isReceipt ? { operation_id: operationId } : {}) },
                     freeze: true,
                 });
 
@@ -163,10 +166,22 @@ frappe.ui.form.on("Stock Return Request", {
 
         if (!canUseWarehouse || frm.is_new() || frm.is_dirty()) return;
 
-        if (frm.doc.status === "Autorisé" && !frm.doc.return_delivery_note) {
+        if (frm.doc.status === "Autorisé") {
             frm.add_custom_button(__("Réceptionner en quarantaine"), () => {
                 openStockRetourQuantityDialog(frm, "receive");
             });
+            if (frm.doc.return_delivery_note) {
+                frm.add_custom_button(__("Terminer la réception"), () => {
+                    frappe.confirm(__("Terminer la réception et libérer le reliquat réservé ?"), async () => {
+                        await frappe.call({
+                            method: `${stockRetourWarehouse}.finish_receiving`,
+                            args: { name: frm.doc.name },
+                            freeze: true,
+                        });
+                        await frm.reload_doc();
+                    });
+                });
+            }
         }
 
         if (frm.doc.status === "Réceptionné" && frm.doc.return_delivery_note) {
@@ -249,6 +264,22 @@ frappe.ui.form.on("Stock Return Request", {
 
             return;
         }
+
+        frm.add_custom_button(__("Détacher l’avoir"), () => {
+            frappe.prompt(
+                [{ label: __("Motif"), fieldname: "reason", fieldtype: "Small Text", reqd: 1 }],
+                async ({ reason }) => {
+                    await frappe.call({
+                        method: `${stockRetourAccounting}.detach_credit_note`,
+                        args: { name: frm.doc.name, reason },
+                        freeze: true,
+                    });
+                    await frm.reload_doc();
+                },
+                __("Détacher l’avoir"),
+                __("Confirmer")
+            );
+        });
 
         frm.add_custom_button(__("Clôturer le retour"), () => {
             frappe.confirm(__("Clôturer définitivement ce dossier ?"), async () => {

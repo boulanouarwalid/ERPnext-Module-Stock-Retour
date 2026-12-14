@@ -16,7 +16,10 @@
   "return_delivery_note",
   "stock_transfer",
   "credit_note",
-  "decision_reason"
+  "decision_reason",
+  "quarantine_location",
+  "receipts",
+  "awaiting_credit_since"
  ],
  "fields": [
   {
@@ -74,7 +77,7 @@
   {
    "fieldname": "return_delivery_note",
    "fieldtype": "Link",
-   "label": "Bon de livraison de retour",
+   "label": "Dernier bon de retour",
    "options": "Delivery Note",
    "read_only": 1
   },
@@ -95,6 +98,29 @@
    "fieldname": "decision_reason",
    "fieldtype": "Small Text",
    "label": "Motif de refus ou d\u2019annulation"
+  },
+  {
+   "fieldname": "quarantine_location",
+   "label": "Quarantaine du dossier",
+   "fieldtype": "Link",
+   "options": "Warehouse",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "receipts",
+   "label": "Bons de r\u00e9ception",
+   "fieldtype": "Table",
+   "options": "Stock Return Receipt",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "awaiting_credit_since",
+   "label": "En attente d\u2019avoir depuis",
+   "fieldtype": "Datetime",
+   "read_only": 1,
+   "no_copy": 1
   }
  ],
  "grid_page_length": 50,

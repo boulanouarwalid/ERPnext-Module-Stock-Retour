@@ -26,6 +26,9 @@ class StockReturnRequest(Document):
             self.stock_transfer,
             self.credit_note,
             self.decision_reason,
+            self.quarantine_location,
+            self.receipts,
+            self.awaiting_credit_since,
         )
         if any(protected_fields):
             frappe.throw(_("Les références et décisions sont renseignées par le workflow."))

@@ -1,0 +1,30 @@
+{
+ "doctype": "DocType",
+ "name": "Stock Return Receipt",
+ "module": "Stock Retour",
+ "istable": 1,
+ "editable_grid": 0,
+ "permissions": [],
+ "field_order": [
+  "delivery_note",
+  "operation_id"
+ ],
+ "fields": [
+  {
+   "fieldname": "delivery_note",
+   "label": "Bon de retour",
+   "fieldtype": "Link",
+   "options": "Delivery Note",
+   "reqd": 1,
+   "in_list_view": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "operation_id",
+   "label": "Identifiant de r\u00e9ception",
+   "fieldtype": "Data",
+   "reqd": 1,
+   "hidden": 1
+  }
+ ]
+}

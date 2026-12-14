@@ -172,7 +172,7 @@ def check_available_quantities(request, delivery):
     # autre requête pendant que celle-ci attendait le verrou de la livraison.
     reservations = frappe.db.sql(
         """
-        SELECT line.delivery_note_item, line.approved_qty
+        SELECT line.delivery_note_item, line.approved_qty, line.received_qty
           FROM `tabStock Return Request` AS request
           JOIN `tabStock Return Request Item` AS line
             ON line.parent = request.name
@@ -181,7 +181,6 @@ def check_available_quantities(request, delivery):
          WHERE request.delivery_note = %(delivery)s
            AND request.status = %(status)s
            AND request.name != %(current_request)s
-           AND IFNULL(request.return_delivery_note, '') = ''
          FOR UPDATE
         """,
         {
@@ -194,7 +193,7 @@ def check_available_quantities(request, delivery):
 
     reserved = defaultdict(float)
     for line in reservations:
-        reserved[line.delivery_note_item] += flt(line.approved_qty)
+        reserved[line.delivery_note_item] += max(0, flt(line.approved_qty) - flt(line.received_qty))
 
     delivered = {row.name: row for row in delivery.items}
     for row in request.items:

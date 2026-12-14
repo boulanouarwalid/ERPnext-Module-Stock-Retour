@@ -19,6 +19,9 @@ doc_events = {
     for doctype in ("Delivery Note", "Stock Entry", "Sales Invoice")
 }
 
+doc_events["Delivery Note"]["before_submit"] = "stock_retour.integrity.guard_standard_delivery_return"
+doc_events["Sales Invoice"]["before_submit"] = "stock_retour.integrity.guard_stock_credit_note"
+
 # Each item in the list will be shown as an app in the apps page
 # add_to_apps_screen = [
 # 	{

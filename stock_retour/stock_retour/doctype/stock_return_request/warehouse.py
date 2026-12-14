@@ -1,6 +1,8 @@
+import re
+
 import frappe
 from frappe import _
-from frappe.utils import cint, flt, nowdate, nowtime
+from frappe.utils import cint, flt, nowdate, nowtime, now_datetime
 from erpnext.stock.doctype.delivery_note.delivery_note import make_sales_return
 
 from .customer_service import AUTHORIZED, get_locked_request, uses_stock_uom
@@ -126,48 +128,99 @@ def make_quarantine_return(delivery, request, quantities, warehouse):
         row.warehouse = warehouse
 
     return_note.insert()
+    return_note.flags.stock_retour_receipt = True
     return_note.submit()
     return return_note
 
 
-@frappe.whitelist(methods=["POST"])
-def receive_in_quarantine(name, quantities):
-    check_warehouse_role()
-    request, delivery = get_locked_request(name)
+def get_case_quarantine(request, settings):
+    if request.quarantine_location:
+        return request.quarantine_location
 
-    # Un nouvel appel après succès renvoie le bon déjà validé.
-    if request.return_delivery_note:
-        return_note = frappe.get_doc("Delivery Note", request.return_delivery_note)
-        return_note.check_permission("read")
-        if return_note.docstatus != 1:
-            frappe.throw(_("Le bon de retour lié doit être validé."))
-        return {"return_delivery_note": return_note.name}
+    template = frappe.get_doc("Warehouse", settings.quarantine_warehouse)
+    # Un entrepôt dédié, voisin de la quarantaine configurée.
+    warehouse = frappe.get_doc({
+        "doctype": "Warehouse",
+        "warehouse_name": f"Quarantaine {request.name}",
+        "company": request.company,
+        "parent_warehouse": template.parent_warehouse,
+        "is_group": 0,
+    })
+    # Le magasin a le droit de réceptionner. Cette création est limitée
+    # à un entrepôt dérivé du dossier et des paramètres administrateur.
+    warehouse.insert(ignore_permissions=True)
+    request.quarantine_location = warehouse.name
+    return warehouse.name
+
+
+def get_receipts(request):
+    names = [row.delivery_note for row in request.receipts]
+    if request.return_delivery_note and request.return_delivery_note not in names:
+        names.append(request.return_delivery_note)
+    if not names:
+        frappe.throw(_("Le dossier ne possède pas de bon de retour."))
+
+    receipts = []
+    for name in names:
+        receipt = frappe.get_doc("Delivery Note", name)
+        receipt.check_permission("read")
+        if (
+            receipt.docstatus != 1
+            or not receipt.is_return
+            or receipt.return_against != request.delivery_note
+        ):
+            frappe.throw(_("Chaque bon lié doit être un retour validé de cette livraison."))
+        receipts.append(receipt)
+    return receipts
+
+
+@frappe.whitelist(methods=["POST"])
+def receive_in_quarantine(name, quantities, operation_id):
+    check_warehouse_role()
+    if not isinstance(operation_id, str) or not re.fullmatch(r"[a-zA-Z0-9-]{1,80}", operation_id):
+        frappe.throw(_("Identifiant de réception invalide."))
+
+    request, delivery = get_locked_request(name)
+    for row in request.receipts:
+        if row.operation_id == operation_id:
+            frappe.get_doc("Delivery Note", row.delivery_note).check_permission("read")
+            return {"return_delivery_note": row.delivery_note}
 
     if request.status != AUTHORIZED:
-        frappe.throw(_("Seul un dossier autorisé peut être réceptionné."))
+        frappe.throw(_("La réception de ce dossier est terminée ou le retour n’est pas autorisé."))
 
     received = parse_quantities(request, quantities)
     if not any(received.values()):
         frappe.throw(_("Réceptionne au moins une unité."))
 
     for row in request.items:
-        if received[row.name] > cint(row.approved_qty):
+        if received[row.name] + cint(row.received_qty) > cint(row.approved_qty):
             frappe.throw(
-                _("Ligne {0} : la quantité reçue dépasse la quantité autorisée.")
-                .format(row.idx)
+                _("Ligne {0} : le cumul reçu dépasse la quantité autorisée.").format(row.idx)
             )
 
     settings = get_warehouse_settings(request.company)
-    return_note = make_quarantine_return(
-        delivery, request, received, settings.quarantine_warehouse
-    )
+    quarantine = get_case_quarantine(request, settings)
+    return_note = make_quarantine_return(delivery, request, received, quarantine)
 
     for row in request.items:
-        row.received_qty = received[row.name]
+        row.received_qty = cint(row.received_qty) + received[row.name]
 
+    request.append("receipts", {"delivery_note": return_note.name, "operation_id": operation_id})
     request.return_delivery_note = return_note.name
-    save_stage(request, RECEIVED)
+    complete = all(row.received_qty == row.approved_qty for row in request.items)
+    save_stage(request, RECEIVED if complete else AUTHORIZED)
     return {"return_delivery_note": return_note.name}
+
+
+@frappe.whitelist(methods=["POST"])
+def finish_receiving(name):
+    check_warehouse_role()
+    request, _delivery = get_locked_request(name)
+    if request.status != AUTHORIZED:
+        frappe.throw(_("Le dossier doit être autorisé et sa réception encore ouverte."))
+    get_receipts(request)
+    save_stage(request, RECEIVED)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -181,24 +234,13 @@ def validate_inspection(name, quantities):
     if request.stock_transfer:
         frappe.throw(_("Ce dossier possède déjà un transfert."))
 
-    return_note = frappe.get_doc(
-        "Delivery Note", request.return_delivery_note, for_update=True
-    )
-    return_note.check_permission("read")
-    if (
-        return_note.docstatus != 1
-        or not return_note.is_return
-        or return_note.return_against != request.delivery_note
-    ):
-        frappe.throw(_("Le bon de retour lié doit être un retour validé de cette livraison."))
-
-    # Utilise l’entrepôt où les articles ont réellement été réceptionnés,
-    # même si le paramètre de quarantaine a changé depuis.
-    source_warehouses = {row.warehouse for row in return_note.items}
-    if len(source_warehouses) != 1 or not all(source_warehouses):
-        frappe.throw(_("Le bon de retour doit avoir un seul entrepôt de réception."))
-
-    quarantine = source_warehouses.pop()
+    receipts = get_receipts(request)
+    warehouses = {row.warehouse for receipt in receipts for row in receipt.items}
+    if len(warehouses) != 1 or not all(warehouses):
+        frappe.throw(_("Toutes les réceptions doivent utiliser la même quarantaine."))
+    quarantine = warehouses.pop()
+    if request.quarantine_location and request.quarantine_location != quarantine:
+        frappe.throw(_("La quarantaine des bons ne correspond pas à celle du dossier."))
     settings = get_warehouse_settings(request.company)
     if quarantine == settings.sellable_warehouse:
         frappe.throw(_("L’entrepôt vendable doit être distinct de celui de réception."))
@@ -238,5 +280,6 @@ def validate_inspection(name, quantities):
         transfer.submit()
         request.stock_transfer = transfer.name
 
+    request.awaiting_credit_since = now_datetime()
     save_stage(request, AWAITING_CREDIT)
     return {"stock_transfer": request.stock_transfer or None}
